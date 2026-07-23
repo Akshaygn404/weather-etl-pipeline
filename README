@@ -1,0 +1,43 @@
+# Weather ETL Pipeline
+
+An end-to-end ETL pipeline built using Apache Airflow, PySpark, and PostgreSQL.
+
+## Architecture
+
+Weather API
+↓
+Airflow
+↓
+Raw JSON (Bronze)
+↓
+PySpark
+↓
+Parquet (Silver)
+↓
+PostgreSQL
+
+## Tech Stack
+
+- Python
+- Apache Airflow
+- PySpark
+- PostgreSQL
+- Open-Meteo API
+
+## Features
+
+- Automated weather ingestion
+- Data validation
+- Raw JSON storage
+- Spark transformation
+- Parquet generation
+- PostgreSQL loading
+
+## Future Improvements
+
+- Docker
+- Logging
+- Incremental loading
+- Data Quality Framework
+- Airflow Connections
+- Cloud Deployment
