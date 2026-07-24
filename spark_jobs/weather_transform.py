@@ -1,65 +1,80 @@
-from pyspark.sql import SparkSession
-from pyspark.sql.functions import col
-from pyspark.sql.functions import col, to_timestamp
-from pathlib import Path
-from pyspark.sql import SparkSession
+from config.config_loader import load_config
+from utils.logger import logger
 
-jar_path = str(Path("jars/postgresql-42.7.7.jar").resolve())
-jdbc_url = "jdbc:postgresql://localhost:5432/weather_pipeline"
+from spark.session import create_spark_session
+from spark.reader import read_weather_json
+from spark.transformations import transform_weather
+from spark.parquet_writer import write_parquet
+from spark.postgres_loader import load_postgres
+from utils.validation import validate_dataframe
 
-properties = {
-    "user": "akshaygn",
-    "driver": "org.postgresql.Driver",
-}
-spark = (
-    SparkSession.builder
-    .appName("Weather Transformation")
-    .config("spark.jars", jar_path)
-    .getOrCreate()
-)
-print("Spark Started Successfully")
-print(jar_path)
-df = (
-    spark.read
-    .option("multiline", "true")
-    .json("data/raw/*.json")
-)
 
-transformed_df = df.select(
-    col("city"),
-    col("latitude"),
-    col("longitude"),
-    to_timestamp(
-    col("current.time"),
-    "yyyy-MM-dd'T'HH:mm"
-).alias("observation_time"),
-    col("current.temperature_2m").alias("temperature"),
-    col("current.relative_humidity_2m").alias("humidity"),
-    col("current.wind_speed_10m").alias("wind_speed"),
-    col("current.pressure_msl").alias("pressure")
-)
+def main():
+    
 
-transformed_df.printSchema()
+    config = load_config()
 
-output_path = "data/processed/weather_parquet"
-print("Number of rows:", transformed_df.count())
-
-transformed_df.show(truncate=False)
-(
-    transformed_df.write
-    .mode("append")
-    .jdbc(
-        url=jdbc_url,
-        table="weather_data",
-        properties=properties,
+    jdbc_url = (
+        f"jdbc:postgresql://"
+        f"{config['database']['host']}:"
+        f"{config['database']['port']}/"
+        f"{config['database']['database']}"
     )
-)
-print("Parquet written successfully!")
 
-parquet_df = spark.read.parquet(
-    "data/processed/weather_parquet"
-)
+    connection_properties = {
+        "user": config["database"]["user"],
+        "driver": "org.postgresql.Driver",
+    }
 
-parquet_df.show()
+    output_path = config["paths"]["processed_data"]
 
-spark.stop()
+    spark = None
+
+    try:
+
+        
+        logger.info("Starting Weather ETL Pipeline")
+       
+
+       
+        spark = create_spark_session(config)
+
+        
+        df = read_weather_json(spark, config)
+
+        
+        transformed_df = transform_weather(df)
+
+        validate_dataframe(transformed_df)
+
+       
+        write_parquet(
+            transformed_df,
+            output_path,
+        )
+
+      
+        load_postgres(
+            transformed_df,
+            jdbc_url,
+            config["database"]["table"],
+            connection_properties,
+        )
+
+        logger.info("Weather ETL Pipeline completed successfully.")
+
+    except Exception as e:
+
+        logger.exception(f"Pipeline execution failed: {e}")
+
+        raise
+
+    finally:
+
+        if spark is not None:
+            spark.stop()
+            logger.info("Spark Session stopped.")
+
+
+if __name__ == "__main__":
+    main()

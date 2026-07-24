@@ -1,0 +1,17 @@
+project:
+  name: Weather ETL Pipeline
+
+paths:
+  raw_data: data/raw
+  processed_data: data/processed/weather_parquet
+  jdbc_driver: jars/postgresql-42.7.7.jar
+
+database:
+  host: localhost
+  port: 5432
+  database: weather_pipeline
+  table: weather_data
+  user: akshaygn
+
+spark:
+  app_name: Weather Transformation

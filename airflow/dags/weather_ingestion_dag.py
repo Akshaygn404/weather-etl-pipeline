@@ -1,4 +1,5 @@
 from airflow.decorators import dag, task
+from airflow.operators.bash import BashOperator
 from datetime import datetime
 import sys
 from pathlib import Path
@@ -80,10 +81,21 @@ def weather_ingestion():
         print(f"Saved weather data to {output_file}")
 
         return str(output_file)
+    spark_transform = BashOperator(
+    task_id="spark_transform",
+    bash_command="""
+    cd /Users/akshaygn/Desktop/weather-etl-pipeline && \
+    PYTHONPATH=$(pwd) spark-submit \
+    --jars jars/postgresql-42.7.7.jar \
+    spark_jobs/weather_transform.py
+    """
+)
 
-    weather=extract_weather()
-    validated_weather=validate_weather(weather)
-    save_raw(weather)
+    weather = extract_weather()
+    validated_weather = validate_weather(weather)
+    saved_file = save_raw(validated_weather)
+
+    saved_file >> spark_transform
     
 
 weather_ingestion()
